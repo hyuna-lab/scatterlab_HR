@@ -1,0 +1,10 @@
+# 환경 변수 파일 (로그인 정보 보호)
+.env
+credentials.json
+
+# 기타
+*.log
+node_modules/
+.DS_Store
+.playwright-mcp/
+data/

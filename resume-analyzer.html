@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>이력서 분석 툴 - 티타임 질문 생성기</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .upload-section {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 60px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            background: #f8f9ff;
+            border-color: #764ba2;
+        }
+
+        .upload-area.dragover {
+            background: #f0f2ff;
+            border-color: #764ba2;
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 1.2em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-info {
+            background: #f8f9ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .file-info.active {
+            display: block;
+        }
+
+        .results-section {
+            display: none;
+        }
+
+        .results-section.active {
+            display: block;
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .result-card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .keywords {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .keyword-tag {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+
+        .questions {
+            list-style: none;
+        }
+
+        .question-item {
+            background: #f8f9ff;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .question-number {
+            color: #667eea;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .question-text {
+            color: #333;
+            line-height: 1.6;
+            font-size: 1.05em;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            display: none;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .analyze-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.2s;
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .analyze-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .error-message.active {
+            display: block;
+        }
+
+        .text-preview {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 0.9em;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .category-section {
+            margin-bottom: 30px;
+        }
+
+        .category-title {
+            color: #764ba2;
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .summary-content {
+            background: #f8f9ff;
+            padding: 25px;
+            border-radius: 10px;
+            line-height: 1.8;
+            color: #333;
+        }
+
+        .summary-item {
+            margin-bottom: 15px;
+        }
+
+        .summary-label {
+            color: #764ba2;
+            font-weight: 600;
+            margin-right: 10px;
+        }
+
+        .summary-text {
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📋 이력서 분석 툴</h1>
+            <p class="subtitle">PDF 이력서를 분석하여 핵심 키워드와 티타임 질문을 생성합니다</p>
+        </header>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📄</div>
+                <div class="upload-text">PDF 이력서를 드래그하거나 클릭하여 업로드</div>
+                <div class="upload-hint">PDF 파일만 지원됩니다</div>
+            </div>
+            <input type="file" id="fileInput" accept=".pdf">
+
+            <div class="file-info" id="fileInfo">
+                <strong>선택된 파일:</strong> <span id="fileName"></span>
+                <button class="analyze-btn" id="analyzeBtn">분석 시작</button>
+            </div>
+
+            <div class="error-message" id="errorMessage"></div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>이력서를 분석하고 있습니다...</p>
+        </div>
+
+        <div class="results-section" id="results">
+            <div class="result-card">
+                <h2>📝 이력서 요약</h2>
+                <div class="summary-content" id="summary"></div>
+            </div>
+
+            <div class="result-card">
+                <h2>🔑 핵심 키워드</h2>
+                <div class="category-section">
+                    <div class="category-title">기술 스택</div>
+                    <div class="keywords" id="techKeywords"></div>
+                </div>
+                <div class="category-section">
+                    <div class="category-title">전문 분야</div>
+                    <div class="keywords" id="domainKeywords"></div>
+                </div>
+                <div class="category-section">
+                    <div class="category-title">기타 핵심 키워드</div>
+                    <div class="keywords" id="otherKeywords"></div>
+                </div>
+            </div>
+
+            <div class="result-card">
+                <h2>💬 티타임 질문</h2>
+                <ul class="questions" id="questions"></ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // PDF.js 설정
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let selectedFile = null;
+        let extractedText = '';
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // 파일 업로드 이벤트
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            if (file.type !== 'application/pdf') {
+                showError('PDF 파일만 업로드할 수 있습니다.');
+                return;
+            }
+
+            selectedFile = file;
+            fileName.textContent = file.name;
+            fileInfo.classList.add('active');
+            errorMessage.classList.remove('active');
+            results.classList.remove('active');
+        }
+
+        analyzeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            loading.classList.add('active');
+            results.classList.remove('active');
+            errorMessage.classList.remove('active');
+
+            try {
+                // PDF 텍스트 추출
+                extractedText = await extractTextFromPDF(selectedFile);
+
+                // 키워드 및 질문 생성
+                const analysis = analyzeResume(extractedText);
+
+                // 결과 표시
+                displayResults(analysis);
+
+                loading.classList.remove('active');
+                results.classList.add('active');
+            } catch (error) {
+                loading.classList.remove('active');
+                showError('PDF 파일을 처리하는 중 오류가 발생했습니다: ' + error.message);
+            }
+        });
+
+        async function extractTextFromPDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let fullText = '';
+
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ');
+                fullText += pageText + '\n';
+            }
+
+            return fullText;
+        }
+
+        function analyzeResume(text) {
+            const techKeywords = extractTechKeywords(text);
+            const domainKeywords = extractDomainKeywords(text);
+            const otherKeywords = extractOtherKeywords(text);
+            const summary = generateSummary(text, techKeywords, domainKeywords, otherKeywords);
+            const questions = generateQuestions(text, techKeywords, domainKeywords);
+
+            return { summary, techKeywords, domainKeywords, otherKeywords, questions };
+        }
+
+        function generateSummary(text, techKeywords, domainKeywords, otherKeywords) {
+            const summary = {
+                education: extractEducation(text, otherKeywords),
+                experience: extractExperience(text, otherKeywords),
+                skills: [...techKeywords.slice(0, 5), ...domainKeywords.slice(0, 3)],
+                overview: generateOverview(text, techKeywords, domainKeywords)
+            };
+
+            return summary;
+        }
+
+        function extractEducation(text, otherKeywords) {
+            const educationInfo = [];
+
+            // 학위 정보
+            const degrees = otherKeywords.filter(k =>
+                ['학사', '석사', '박사', 'Bachelor', 'Master', 'Ph.D', 'PhD'].includes(k)
+            );
+
+            // 학교 이름 추출 (영어 대학교명)
+            const universityPattern = /([A-Z][a-zA-Z\s&]+(?:University|Institute|College|School)[a-zA-Z\s]*)/g;
+            const universities = text.match(universityPattern);
+            const uniqueUniversities = universities ? [...new Set(universities)].slice(0, 3) : [];
+
+            // 한국 학교 정보
+            const koreanSchools = otherKeywords.filter(k =>
+                ['서울대', '연세대', '고려대', 'KAIST', 'POSTECH'].includes(k)
+            );
+
+            // 전공 추출
+            const majorPattern = /(Computer Science|Electrical Engineering|Mechanical Engineering|Chemical Engineering|Industrial Engineering|Mathematics|Physics|Statistics|Data Science|Information Technology|Software Engineering|Artificial Intelligence|Machine Learning|Business Administration|Economics|Biology|Chemistry)/gi;
+            const majors = text.match(majorPattern);
+            const uniqueMajors = majors ? [...new Set(majors.map(m => m))].slice(0, 2) : [];
+
+            // 조합
+            if (degrees.length > 0) {
+                educationInfo.push(degrees.join(', '));
+            }
+
+            if (uniqueUniversities.length > 0) {
+                educationInfo.push(uniqueUniversities.join(', '));
+            } else if (koreanSchools.length > 0) {
+                educationInfo.push(koreanSchools.join(', '));
+            }
+
+            if (uniqueMajors.length > 0) {
+                educationInfo.push(`전공: ${uniqueMajors.join(', ')}`);
+            }
+
+            return educationInfo.length > 0 ? educationInfo.join(' | ') : '정보 없음';
+        }
+
+        function extractExperience(text, otherKeywords) {
+            const experienceInfo = [];
+
+            // 경력 레벨
+            const levels = otherKeywords.filter(k =>
+                ['인턴', 'Intern', '주니어', 'Junior', '시니어', 'Senior', 'Lead'].includes(k)
+            );
+
+            // 회사 유형
+            const companies = otherKeywords.filter(k =>
+                ['스타트업', 'Startup', '대기업'].includes(k)
+            );
+
+            if (levels.length > 0) {
+                experienceInfo.push(levels[0]);
+            }
+
+            if (companies.length > 0) {
+                experienceInfo.push(companies.join(', '));
+            }
+
+            // 연수 추정 (간단한 휴리스틱)
+            const yearMatches = text.match(/(\d{4})\s*[-~]\s*(\d{4}|present|현재)/gi);
+            if (yearMatches && yearMatches.length > 0) {
+                experienceInfo.push(`${yearMatches.length}개 이상의 경력`);
+            }
+
+            return experienceInfo.length > 0 ? experienceInfo.join(' / ') : '정보 없음';
+        }
+
+        function generateOverview(text, techKeywords, domainKeywords) {
+            const parts = [];
+
+            // 전문 분야
+            if (domainKeywords.length > 0) {
+                const mainDomain = domainKeywords[0];
+                parts.push(`${mainDomain} 분야`);
+            }
+
+            // 주요 기술
+            if (techKeywords.length > 0) {
+                const mainTechs = techKeywords.slice(0, 3).join(', ');
+                parts.push(`${mainTechs} 등을 활용한 개발 경험 보유`);
+            }
+
+            // AI/ML 전문성
+            const lowerText = text.toLowerCase();
+            if (lowerText.includes('machine learning') || lowerText.includes('deep learning') ||
+                lowerText.includes('neural network')) {
+                parts.push('AI/ML 전문성');
+            }
+
+            // 논문/연구
+            if (lowerText.includes('paper') || lowerText.includes('publication') ||
+                lowerText.includes('conference') || lowerText.includes('논문')) {
+                parts.push('학술 연구 경험');
+            }
+
+            return parts.length > 0 ? parts.join('. ') + '.' : '개발 및 기술 분야 전문가';
+        }
+
+        function extractTechKeywords(text) {
+            const techPatterns = [
+                // AI/ML
+                'Machine Learning', 'ML', 'Deep Learning', 'Neural Network', 'Transformer',
+                'GPT', 'BERT', 'LLM', 'NLP', 'Computer Vision', 'CNN', 'RNN', 'LSTM',
+                'PyTorch', 'TensorFlow', 'Keras', 'scikit-learn', 'pandas', 'numpy',
+
+                // 프로그래밍 언어
+                'Python', 'Java', 'JavaScript', 'TypeScript', 'C\\+\\+', 'C#', 'Go', 'Rust',
+                'Swift', 'Kotlin', 'Scala', 'R', 'MATLAB',
+
+                // 웹/백엔드
+                'React', 'Vue', 'Angular', 'Node.js', 'Express', 'Django', 'Flask',
+                'FastAPI', 'Spring', 'Next.js', 'GraphQL', 'REST API',
+
+                // 데이터베이스
+                'PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Elasticsearch', 'DynamoDB',
+
+                // 클라우드/인프라
+                'AWS', 'GCP', 'Azure', 'Docker', 'Kubernetes', 'Terraform', 'Jenkins',
+
+                // 기타
+                'Git', 'Linux', 'Agile', 'Scrum'
+            ];
+
+            return findKeywords(text, techPatterns);
+        }
+
+        function extractDomainKeywords(text) {
+            const domainPatterns = [
+                // AI/ML 분야
+                '자연어처리', 'NLP', '컴퓨터비전', 'Computer Vision', '추천시스템',
+                '강화학습', 'Reinforcement Learning', '음성인식', 'Speech Recognition',
+
+                // 개발 분야
+                '백엔드', 'Backend', '프론트엔드', 'Frontend', 'Full Stack', '풀스택',
+                '데이터 엔지니어링', 'Data Engineering', 'MLOps', 'DevOps',
+
+                // 비즈니스
+                '프로덕트', 'Product', '그로스', 'Growth', 'B2B', 'B2C', 'SaaS',
+
+                // 연구
+                '논문', 'Paper', 'Research', '연구', 'Publication', 'Conference',
+                'CVPR', 'NeurIPS', 'ICML', 'ICLR', 'ACL', 'EMNLP'
+            ];
+
+            return findKeywords(text, domainPatterns);
+        }
+
+        function extractOtherKeywords(text) {
+            const otherPatterns = [
+                // 학력
+                '학사', '석사', '박사', 'Bachelor', 'Master', 'Ph\\.D', 'PhD',
+                '서울대', '연세대', '고려대', 'KAIST', 'POSTECH',
+
+                // 경력
+                '인턴', 'Intern', '주니어', 'Junior', '시니어', 'Senior', 'Lead',
+                '스타트업', 'Startup', '대기업',
+
+                // 기타
+                'GitHub', 'LinkedIn', '오픈소스', 'Open Source', '해커톤', 'Hackathon',
+                '수상', 'Award', '특허', 'Patent'
+            ];
+
+            return findKeywords(text, otherPatterns);
+        }
+
+        function findKeywords(text, patterns) {
+            const found = new Set();
+
+            patterns.forEach(pattern => {
+                const regex = new RegExp(pattern, 'gi');
+                const matches = text.match(regex);
+                if (matches) {
+                    // 대소문자 통일 및 중복 제거
+                    const normalized = matches[0];
+                    found.add(normalized);
+                }
+            });
+
+            return Array.from(found);
+        }
+
+        function generateQuestions(text, techKeywords, domainKeywords) {
+            const questions = [];
+            const lowerText = text.toLowerCase();
+
+            // 1. 기술 경험 질문
+            if (techKeywords.length > 0) {
+                const mainTech = techKeywords[0];
+                questions.push({
+                    category: '기술 경험',
+                    text: `${mainTech}을(를) 사용하신 경험 중에서 가장 기억에 남는 프로젝트가 있으신가요? 어떤 문제를 해결하셨나요?`
+                });
+            }
+
+            // 2. 문제 해결 질문
+            questions.push({
+                category: '문제 해결',
+                text: '개발하시면서 가장 어려웠던 기술적 챌린지는 무엇이었고, 어떻게 해결하셨나요?'
+            });
+
+            // 3. 협업 질문
+            questions.push({
+                category: '협업',
+                text: '팀 프로젝트에서 의견 충돌이 있었던 경험이 있으신가요? 어떻게 해결하셨나요?'
+            });
+
+            // 4. 학습 질문
+            if (lowerText.includes('ml') || lowerText.includes('machine learning') ||
+                lowerText.includes('deep learning') || lowerText.includes('ai')) {
+                questions.push({
+                    category: '학습',
+                    text: 'ML/AI 분야에서 최근에 관심있게 보고 계신 기술이나 논문이 있으신가요?'
+                });
+            }
+
+            // 5. 프로젝트 질문
+            questions.push({
+                category: '프로젝트',
+                text: '이력서에 있는 프로젝트 중 하나를 선택해서 자세히 설명해주실 수 있나요? 본인의 역할과 기여한 부분을 중심으로 말씀해주세요.'
+            });
+
+            // 6. 성장 질문
+            questions.push({
+                category: '성장',
+                text: '지난 1년간 가장 크게 성장했다고 느낀 부분은 무엇인가요?'
+            });
+
+            // 7. 커리어 질문
+            questions.push({
+                category: '커리어',
+                text: '스캐터랩에 지원하신 이유와 앞으로 하고 싶은 일에 대해 말씀해주세요.'
+            });
+
+            // 8. 실패 경험
+            questions.push({
+                category: '실패 경험',
+                text: '프로젝트나 업무에서 실패했던 경험이 있으신가요? 그 경험에서 무엇을 배우셨나요?'
+            });
+
+            // 9. 오픈소스/사이드 프로젝트
+            if (lowerText.includes('github') || lowerText.includes('open source') ||
+                lowerText.includes('side project')) {
+                questions.push({
+                    category: '사이드 프로젝트',
+                    text: '개인적으로 진행하신 사이드 프로젝트나 오픈소스 기여에 대해 말씀해주세요. 어떤 동기로 시작하셨나요?'
+                });
+            }
+
+            // 10. 팀 문화
+            questions.push({
+                category: '팀 문화',
+                text: '이상적인 팀 문화는 어떤 모습이라고 생각하시나요? 또는 어떤 환경에서 일할 때 가장 생산적이신가요?'
+            });
+
+            // 11. 기술 선택
+            if (techKeywords.length > 1) {
+                questions.push({
+                    category: '기술 선택',
+                    text: `${techKeywords.slice(0, 2).join('과 ')} 중에서 선택해야 한다면, 어떤 기준으로 결정하시나요?`
+                });
+            }
+
+            // 12. 피드백
+            questions.push({
+                category: '피드백',
+                text: '동료나 상사로부터 받았던 피드백 중 가장 도움이 되었던 것은 무엇인가요?'
+            });
+
+            return questions;
+        }
+
+        function displayResults(analysis) {
+            // 요약
+            const summaryContainer = document.getElementById('summary');
+            summaryContainer.innerHTML = `
+                <div class="summary-item">
+                    <span class="summary-label">전체 개요:</span>
+                    <span class="summary-text">${analysis.summary.overview}</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">학력:</span>
+                    <span class="summary-text">${analysis.summary.education}</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">경력:</span>
+                    <span class="summary-text">${analysis.summary.experience}</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">핵심 기술:</span>
+                    <span class="summary-text">${analysis.summary.skills.length > 0 ? analysis.summary.skills.join(', ') : '정보 없음'}</span>
+                </div>
+            `;
+
+            // 기술 키워드
+            const techContainer = document.getElementById('techKeywords');
+            techContainer.innerHTML = '';
+            analysis.techKeywords.forEach(keyword => {
+                const tag = document.createElement('div');
+                tag.className = 'keyword-tag';
+                tag.textContent = keyword;
+                techContainer.appendChild(tag);
+            });
+
+            if (analysis.techKeywords.length === 0) {
+                techContainer.innerHTML = '<span style="color: #999;">키워드를 찾을 수 없습니다</span>';
+            }
+
+            // 도메인 키워드
+            const domainContainer = document.getElementById('domainKeywords');
+            domainContainer.innerHTML = '';
+            analysis.domainKeywords.forEach(keyword => {
+                const tag = document.createElement('div');
+                tag.className = 'keyword-tag';
+                tag.textContent = keyword;
+                domainContainer.appendChild(tag);
+            });
+
+            if (analysis.domainKeywords.length === 0) {
+                domainContainer.innerHTML = '<span style="color: #999;">키워드를 찾을 수 없습니다</span>';
+            }
+
+            // 기타 키워드
+            const otherContainer = document.getElementById('otherKeywords');
+            otherContainer.innerHTML = '';
+            analysis.otherKeywords.forEach(keyword => {
+                const tag = document.createElement('div');
+                tag.className = 'keyword-tag';
+                tag.textContent = keyword;
+                otherContainer.appendChild(tag);
+            });
+
+            if (analysis.otherKeywords.length === 0) {
+                otherContainer.innerHTML = '<span style="color: #999;">키워드를 찾을 수 없습니다</span>';
+            }
+
+            // 질문
+            const questionsContainer = document.getElementById('questions');
+            questionsContainer.innerHTML = '';
+            analysis.questions.forEach((q, index) => {
+                const li = document.createElement('li');
+                li.className = 'question-item';
+                li.innerHTML = `
+                    <div class="question-number">질문 ${index + 1} - ${q.category}</div>
+                    <div class="question-text">${q.text}</div>
+                `;
+                questionsContainer.appendChild(li);
+            });
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.add('active');
+        }
+    </script>
+</body>
+</html>
